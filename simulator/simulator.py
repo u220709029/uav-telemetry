@@ -9,10 +9,12 @@ import os
 import random
 import time
 from datetime import datetime, timezone
+import json
+import pika
 
-import httpx
 
-API_URL = os.getenv("API_URL", "http://api:8000/telemetry")
+RABBITMQ_URL = os.getenv("RABBITMQ_URL", "amqp://guest:guest@rabbitmq:5672/")
+TELEMETRY_QUEUE = os.getenv("TELEMETRY_QUEUE", "telemetry")
 UAV_COUNT = int(os.getenv("UAV_COUNT", "3"))
 INTERVAL_SEC = float(os.getenv("INTERVAL_SEC", "1"))
 
@@ -22,7 +24,7 @@ RADIUS_DEG = 0.05
 
 RTH_BATTERY_THRESHOLD = 25.0
 DISCHARGE_RATE = 0.047
-CHARGE_RATE = 0.033 #gecici olarak test icin 3.3
+CHARGE_RATE = 0.033
 DESCENT_RATE_STAGE_1 = 3.5
 DESCENT_RATE_STAGE_2 = 1.5
 DESCENT_RATE_STAGE_3 = 0.5
@@ -30,8 +32,8 @@ DESCENT_ALTITUDE_THRESHOLD_1 = 100
 DESCENT_ALTITUDE_THRESHOLD_2 = 15
 
 STATE_UCUS = "ucus"
-STATE_UCUS =  "inis"
-STATE_UCUS = "sarj"
+STATE_INIS =  "inis"
+STATE_SARJ = "sarj"
 
 class Uav:
     def __init__(self, index: int) -> None:
@@ -46,15 +48,17 @@ class Uav:
         self.angular_speed = random.uniform(0.01, 0.03)
 
     def step(self) -> dict:
-        if self.state == "ucus":
+        if self.state == STATE_UCUS:
             self.angle = (self.angle + self.angular_speed) % (2 * math.pi)
             self.battery = max(0.0, self.battery - DISCHARGE_RATE)
 
             if self.battery <= RTH_BATTERY_THRESHOLD:
-                self.state = "inis"
+                print(f"{self.uav_id}: {self.state} -> {STATE_INIS}")
+                self.state = STATE_INIS
 
 
-        elif self.state == "inis":
+
+        elif self.state == STATE_INIS:
             self.angle = (self.angle + self.angular_speed) % (2 * math.pi)
             if self.altitude > DESCENT_ALTITUDE_THRESHOLD_1:
                 descent_rate = DESCENT_RATE_STAGE_1
@@ -64,20 +68,22 @@ class Uav:
             else:
                 descent_rate = DESCENT_RATE_STAGE_3
 
-            self.altitude = max(0, self.altitude - self.speed)
+            self.altitude = max(0, self.altitude - descent_rate)
             self.battery = max(0, self.battery - DISCHARGE_RATE)
 
             if self.altitude == 0:
                 self.speed = 0
-                self.state = "sarj"
+                print(f"{self.uav_id}: {self.state} -> {STATE_SARJ}")
+                self.state = STATE_SARJ
 
-        elif self.state == "sarj":
+        elif self.state == STATE_SARJ:
 
             self.battery = min(self.battery + CHARGE_RATE, 100)
             self.altitude = 0
             self.speed = 0
             if self.battery == 100:
-                self.state = "ucus"
+                print(f"{self.uav_id}: {self.state} -> {STATE_UCUS}")
+                self.state = STATE_UCUS
                 self.altitude = 800.0
                 self.speed = 120.0
                 self.angle = random.uniform(0, 2 * math.pi)
@@ -103,22 +109,34 @@ class Uav:
         }
 
 
-def send_to_api(client: httpx.Client, payload: dict) -> None:
-    response = client.post(API_URL, json=payload, timeout=5)
-    response.raise_for_status()
+
+
+
+def publish(channel, payload):
+    channel.basic_publish(
+        exchange="",
+        routing_key=TELEMETRY_QUEUE,
+        body=json.dumps(payload).encode(),
+        properties=pika.BasicProperties(
+            delivery_mode=2,
+            content_type="application/json"
+        )
+    )
 
 
 def main() -> None:
     fleet = [Uav(i + 1) for i in range(UAV_COUNT)]
-    with httpx.Client() as client:
-        while True:
-            for uav in fleet:
-                payload = uav.step()
-                try:
-                    send_to_api(client, payload)
-                except Exception as exc:  # noqa: BLE001
-                    print(f"Gonderim hatasi: {exc}")
-            time.sleep(INTERVAL_SEC)
+    connection = pika.BlockingConnection(pika.URLParameters(RABBITMQ_URL))
+    channel = connection.channel()
+    channel.queue_declare(queue=TELEMETRY_QUEUE, durable=True)
+    while True:
+        for uav in fleet:
+            payload = uav.step()
+            try:
+                publish(channel, payload)
+            except Exception as exc:  # noqa: BLE001
+                print(f"Gonderim hatasi: {exc}")
+        time.sleep(INTERVAL_SEC)
 
 
 if __name__ == "__main__":

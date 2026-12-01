@@ -26,6 +26,10 @@ services:
 
   redis:
     image: redis:7-alpine
+    healthcheck:
+      test: [ "CMD", "redis-cli", "ping" ]
+      interval: 5s
+      retries: 10
     ports:
       - "6379:6379"
 
@@ -35,20 +39,31 @@ services:
       DATABASE_URL: postgresql://telemetry:telemetry@postgres:5432/telemetry
       REDIS_URL: redis://redis:6379/0
       RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
+      WATCHFILES_FORCE_POLLING: "true"
     ports:
       - "8000:8000"
+    volumes:
+      - ./api/app:/code/app
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
     depends_on:
       postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      redis:
         condition: service_healthy
 
   simulator:
     build: ./simulator
     environment:
-      API_URL: http://api:8000/telemetry
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
+      TELEMETRY_QUEUE: telemetry
       UAV_COUNT: "3"
       INTERVAL_SEC: "1"
+      PYTHONUNBUFFERED: "1"
     depends_on:
-      - api
+      rabbitmq:
+        condition: service_healthy
 
 volumes:
   pgdata:
