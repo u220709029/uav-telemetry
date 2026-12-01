@@ -13,7 +13,7 @@ import json
 import logging
 from pydantic import ValidationError
 from sqlalchemy.exc import SQLAlchemyError
-
+import time
 from app.database import SessionLocal
 from app.models import Telemetry
 from app.schemas import TelemetryIn
@@ -46,7 +46,8 @@ def on_message(ch, method, properties, body):
         print(f"Geçersiz mesaj, kuyruktan atılıyor: {e}")
         ch.basic_nack(delivery_tag=method.delivery_tag, requeue=False)
     except SQLAlchemyError as e:
-        print(f"Veritabanı hatası, mesaj kuyruğa geri bırakılıyor: {e}")
+        logger.warning(f"Veritabanı hatası, mesaj kuyruğa geri bırakılıyor: {e}")
+        time.sleep(2)
         ch.basic_nack(delivery_tag=method.delivery_tag, requeue=True)
 
 
