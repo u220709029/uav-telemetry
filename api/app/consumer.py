@@ -11,7 +11,12 @@ Spring tarafinda @RabbitListener ile yaptigin isin ayni mantigi.
 
 import json
 import logging
+from pydantic import ValidationError
+from sqlalchemy.exc import SQLAlchemyError
 
+from app.database import SessionLocal
+from app.models import Telemetry
+from app.schemas import TelemetryIn
 import pika
 
 from app.config import settings
@@ -20,10 +25,32 @@ logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 
-def handle_message(body: bytes) -> None:
-    payload = json.loads(body)
-    logger.info("Mesaj alindi: %s", payload)
-    # TODO: TelemetryIn ile dogrula ve veritabanina yaz
+def handle_message(body):
+    veri = TelemetryIn.model_validate_json(body)
+
+    with SessionLocal() as db:
+        kayit = Telemetry(**veri.model_dump())
+        db.add(kayit)
+        db.commit()
+
+
+def on_message(ch, method, properties, body):
+    # payload = json.loads(body)
+    # logger.info("Mesaj alindi: %s", payload)
+    # ch.basic_ack(delivery_tag=method.delivery_tag)
+
+    try:
+        handle_message(body)
+        ch.basic_ack(delivery_tag=method.delivery_tag)
+    except ValidationError as e:
+        print(f"Geçersiz mesaj, kuyruktan atılıyor: {e}")
+        ch.basic_nack(delivery_tag=method.delivery_tag, requeue=False)
+    except SQLAlchemyError as e:
+        print(f"Veritabanı hatası, mesaj kuyruğa geri bırakılıyor: {e}")
+        ch.basic_nack(delivery_tag=method.delivery_tag, requeue=True)
+
+
+
 
 
 def main() -> None:
@@ -31,7 +58,10 @@ def main() -> None:
     channel = connection.channel()
     channel.queue_declare(queue=settings.telemetry_queue, durable=True)
     # TODO: basic_consume ile dinlemeye basla
+    channel.basic_qos(prefetch_count=10)
+    channel.basic_consume(queue=settings.telemetry_queue, on_message_callback=on_message)
     logger.info("Consumer hazir, kuyruk: %s", settings.telemetry_queue)
+    channel.start_consuming()
 
 
 if __name__ == "__main__":
