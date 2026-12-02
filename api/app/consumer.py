@@ -18,8 +18,11 @@ from app.database import SessionLocal
 from app.models import Telemetry
 from app.schemas import TelemetryIn
 import pika
-
+from app.schemas import TelemetryOut
 from app.config import settings
+import redis
+...
+r = redis.Redis.from_url(settings.redis_url, decode_responses=True)
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -32,12 +35,15 @@ def handle_message(body):
         kayit = Telemetry(**veri.model_dump())
         db.add(kayit)
         db.commit()
+        db.refresh(kayit)
+        try:
+            veri_json = TelemetryOut.model_validate(kayit).model_dump_json()
+            r.set(f"uav:{kayit.uav_id}:last", veri_json)
+        except redis.RedisError as e:
+            logger.warning(f"redis hatasi : (uav_id={kayit.uav_id}, last={veri_json}, error={e})")
 
 
 def on_message(ch, method, properties, body):
-    # payload = json.loads(body)
-    # logger.info("Mesaj alindi: %s", payload)
-    # ch.basic_ack(delivery_tag=method.delivery_tag)
 
     try:
         handle_message(body)
