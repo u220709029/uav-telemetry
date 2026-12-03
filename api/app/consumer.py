@@ -21,8 +21,8 @@ import pika
 from app.schemas import TelemetryOut
 from app.config import settings
 import redis
-...
-r = redis.Redis.from_url(settings.redis_url, decode_responses=True)
+
+from app.cache import r
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -38,7 +38,10 @@ def handle_message(body):
         db.refresh(kayit)
         try:
             veri_json = TelemetryOut.model_validate(kayit).model_dump_json()
-            r.set(f"uav:{kayit.uav_id}:last", veri_json)
+            pipe = r.pipeline()
+            pipe.set(f"uav:{kayit.uav_id}:last", veri_json)
+            pipe.sadd("uav:ids", kayit.uav_id)
+            pipe.execute()
         except redis.RedisError as e:
             logger.warning(f"redis hatasi : (uav_id={kayit.uav_id}, last={veri_json}, error={e})")
 
@@ -56,9 +59,9 @@ def on_message(ch, method, properties, body):
         time.sleep(2)
         ch.basic_nack(delivery_tag=method.delivery_tag, requeue=True)
 
-
-
-
+    except Exception as e:
+        logger.exception(f"hata : {e}")
+        nack(requeue=False)
 
 def main() -> None:
     connection = pika.BlockingConnection(pika.URLParameters(settings.rabbitmq_url))

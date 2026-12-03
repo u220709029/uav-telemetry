@@ -55,6 +55,7 @@ services:
 
   simulator:
     build: ./simulator
+    restart: unless-stopped
     environment:
       RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
       TELEMETRY_QUEUE: telemetry
@@ -68,13 +69,15 @@ services:
   consumer:
     build: ./api
     command: python -m app.consumer
+    restart: unless-stopped
     environment:
       DATABASE_URL: postgresql://telemetry:telemetry@postgres:5432/telemetry
       REDIS_URL: redis://redis:6379/0
       RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
       TELEMETRY_QUEUE: telemetry
       PYTHONUNBUFFERED: "1"
-      restart: unless-stopped
+
+
     volumes:
       - ./api/app:/code/app
     depends_on:
@@ -84,6 +87,9 @@ services:
         condition: service_healthy
       api:
         condition: service_started
+
+      redis:
+        condition: service_healthy
 
 volumes:
   pgdata:

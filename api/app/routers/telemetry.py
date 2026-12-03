@@ -7,6 +7,11 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models import Telemetry
 from app.schemas import TelemetryIn, TelemetryOut
+import logging
+import redis
+from app.cache import r
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/telemetry", tags=["telemetry"])
 
@@ -27,11 +32,23 @@ def create_telemetry(payload: TelemetryIn, db: Session = Depends(get_db)):
 
 @router.get("/latest", response_model=list[TelemetryOut])
 def latest_positions(db: Session = Depends(get_db)):
-    """Her IHA'nin son bilinen konumu.
+    """Her IHA'nin son konumu: once Redis, olmazsa veritabani."""
+    try:
+        ids = r.smembers("uav:ids")                       # 1
+        if ids:
+            keys = [f"uav:{uav_id}:last" for uav_id in ids]  # 2
+            values = r.mget(keys)                          # 3
+            sonuc = [TelemetryOut.model_validate_json(v)   # 4
+                     for v in values if v is not None]
+            if sonuc:
+                return sonuc
+    except redis.RedisError as e:
+        logger.warning("Redis okunamadi, veritabanina donuluyor: %s", e)
 
-    TODO (4. gun): once Redis'ten oku, yoksa veritabanina dus.
-    Su anki hali sadece veritabanindan okuyor.
-    """
+    return _latest_from_db(db)                             # 5
+
+
+def _latest_from_db(db: Session):
     subq = (
         select(Telemetry.uav_id, Telemetry.recorded_at)
         .distinct(Telemetry.uav_id)
