@@ -8,7 +8,7 @@ Egitim amacli bir proje: olay kuyruguyla calisan bir backend'in ucutan uca
 nasil kuruldugunu gostermek icin yazildi.
 
 ![Mimari](docs/architecture.png)
-```
+
 
 Consumer ile API birbirinden habersiz iki ayri surec. Aralarinda dogrudan
 iletisim yok; consumer Redis'e yazar, API Redis'ten okur.
