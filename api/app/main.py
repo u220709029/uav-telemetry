@@ -18,7 +18,7 @@ app.include_router(telemetry.router)
 
 @app.get("/health", tags=["system"])
 def health():
-    return {"status": "ok"}, {"version": "0.1.0"}
+    return {"status": "ok", "version": "0.1.0"}
 
 
 # TODO (4. hafta): WebSocket ucu

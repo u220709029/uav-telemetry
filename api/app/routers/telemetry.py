@@ -1,4 +1,3 @@
-from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select
@@ -20,8 +19,8 @@ router = APIRouter(prefix="/telemetry", tags=["telemetry"])
 def create_telemetry(payload: TelemetryIn, db: Session = Depends(get_db)):
     """Tek bir telemetri kaydini veritabanina yazar.
 
-    1. gun: simulator dogrudan buraya POST eder.
-    3. gun: simulator RabbitMQ'ya yazar, consumer bu mantigi cagirir.
+    Normal akista veriyi consumer yaziyor; bu uc manuel test ve
+    harici istemciler icin duruyor.
     """
     record = Telemetry(**payload.model_dump())
     db.add(record)
@@ -32,20 +31,23 @@ def create_telemetry(payload: TelemetryIn, db: Session = Depends(get_db)):
 
 @router.get("/latest", response_model=list[TelemetryOut])
 def latest_positions(db: Session = Depends(get_db)):
-    """Her IHA'nin son konumu: once Redis, olmazsa veritabani."""
+    """Her IHA'nin son bilinen konumu.
+
+    Once Redis cache'inden okur; cache bos ya da erisilemez durumdaysa
+    veritabanina duser."""
     try:
-        ids = r.smembers("uav:ids")                       # 1
+        ids = r.smembers("uav:ids")
         if ids:
-            keys = [f"uav:{uav_id}:last" for uav_id in ids]  # 2
-            values = r.mget(keys)                          # 3
-            sonuc = [TelemetryOut.model_validate_json(v)   # 4
+            keys = [f"uav:{uav_id}:last" for uav_id in ids]
+            values = r.mget(keys)
+            sonuc = [TelemetryOut.model_validate_json(v)
                      for v in values if v is not None]
             if sonuc:
                 return sonuc
     except redis.RedisError as e:
         logger.warning("Redis okunamadi, veritabanina donuluyor: %s", e)
 
-    return _latest_from_db(db)                             # 5
+    return _latest_from_db(db)
 
 
 def _latest_from_db(db: Session):
