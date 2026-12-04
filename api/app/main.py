@@ -4,7 +4,7 @@ from app.database import Base, engine
 from app.routers import telemetry
 
 # Ilk gun icin yeterli. Ileride Alembic ile migrasyona gecilebilir
-# (Spring tarafinda Flyway ile yaptigin isin karsiligi).
+# Gelistirme icin yeterli; ileride Alembic ile migrasyona gecilecek.
 Base.metadata.create_all(bind=engine)
 
 app = FastAPI(

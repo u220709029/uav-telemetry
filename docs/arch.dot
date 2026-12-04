@@ -1,0 +1,28 @@
+digraph arch {
+  rankdir=TB;
+  bgcolor="white";
+  nodesep=0.5; ranksep=0.75;
+  node [shape=box, style="rounded,filled", fontname="DejaVu Sans", fontsize=11,
+        margin="0.2,0.14", penwidth=1.3];
+  edge [fontname="DejaVu Sans", fontsize=9, color="#52525b", penwidth=1.2];
+
+  simulator [label="simulator\n3 IHA, saniyede bir", fillcolor="#eef2ff", color="#6366f1"];
+  rabbit    [label="RabbitMQ\ndurable kuyruk", fillcolor="#fff7ed", color="#f59e0b"];
+  consumer  [label="consumer\ndogrula + yaz", fillcolor="#eef2ff", color="#6366f1"];
+  postgres  [label="PostgreSQL\ngecmis rota", fillcolor="#eff6ff", color="#3b82f6"];
+  redis     [label="Redis\nson konum + uav:ids", fillcolor="#fef2f2", color="#ef4444"];
+  api       [label="API\nFastAPI", fillcolor="#eef2ff", color="#6366f1"];
+  istemci   [label="istemci\nharita / Swagger", fillcolor="#f4f4f5", color="#a1a1aa"];
+
+  simulator -> rabbit   [label=" telemetri mesaji "];
+  rabbit    -> consumer [label=" tuket + ack "];
+  consumer  -> redis    [label=" son konum "];
+  consumer  -> postgres [label=" her olcum "];
+
+  redis    -> api [dir=back, color="#ef4444", fontcolor="#b91c1c", label=" 1. once cache "];
+  postgres -> api [dir=back, color="#3b82f6", fontcolor="#1d4ed8", style=dashed,
+                   label=" 2. cache bos ya da\l erisilemezse\l"];
+  api -> istemci [dir=back, label=" GET /telemetry/latest "];
+
+  { rank=same; redis; postgres; }
+}

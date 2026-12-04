@@ -1,21 +1,28 @@
 # IHA Telemetri Takip Servisi
 
 Sahte bir IHA filosunun telemetrisini gercek zamanli toplayan, saklayan ve
-yayinlayan bir backend servisi. Simulator -> RabbitMQ -> API -> PostgreSQL/Redis
--> WebSocket -> harita akisini uctan uca kuruyor.
+yayinlayan bir backend servisi. Simulator uretir, RabbitMQ tasir, consumer
+isler, PostgreSQL saklar, Redis son konumu onbellekler, API disari acar.
 
-## Mimari
+Egitim amacli bir proje: olay kuyruguyla calisan bir backend'in ucutan uca
+nasil kuruldugunu gostermek icin yazildi.
 
+![Mimari](docs/architecture.png)
 ```
-simulator  --(telemetri mesaji)-->  RabbitMQ  -->  consumer
-                                                      |
-                                              +-------+-------+
-                                              |               |
-                                        PostgreSQL          Redis
-                                        (gecmis rota)    (son konum)
-                                              |
-                                             API  --(WebSocket)-->  harita ekrani
-```
+
+Consumer ile API birbirinden habersiz iki ayri surec. Aralarinda dogrudan
+iletisim yok; consumer Redis'e yazar, API Redis'ten okur.
+
+## Kullanilan teknolojiler
+
+| Teknoloji | Neden |
+|-----------|-------|
+| FastAPI | Pydantic ile tip dogrulama ve otomatik Swagger dokumantasyonu |
+| PostgreSQL | Telemetrinin kalici kaydi; zaman bazli sorgular icin uygun |
+| Redis | Son konum onbellegi; bellekte calistigi icin okuma hizli |
+| RabbitMQ | Ureten ile isleyen tarafi ayirir, servis durdugunda veri kuyrukta bekler |
+| SQLAlchemy | ORM; model ve sorgular Python tarafinda |
+| Docker Compose | Alti servisin tek komutla ayaga kalkmasi |
 
 ## Calistirma
 
@@ -26,22 +33,88 @@ docker compose up --build
 - API dokumantasyonu: http://localhost:8000/docs
 - RabbitMQ yonetim arayuzu: http://localhost:15672 (guest / guest)
 
+Ayarlar ortam degiskenlerinden okunur; ornek icin `.env.example` dosyasina
+bakilabilir.
+
 ## Uc noktalar
 
 | Metot | Yol | Aciklama |
 |-------|-----|----------|
-| POST | `/telemetry` | Tek bir telemetri kaydi olusturur |
+| POST | `/telemetry` | Tek bir telemetri kaydi olusturur (manuel test icin) |
 | GET | `/telemetry/latest` | Her IHA'nin son bilinen konumu |
-| GET | `/telemetry/{uav_id}/history` | Bir IHA'nin gecmis rotasi |
+| GET | `/telemetry/{uav_id}/history` | Bir IHA'nin gecmis rotasi, en yeniden eskiye |
 | GET | `/health` | Servis durumu |
+
+### Ornek cevap
+
+`GET /telemetry/latest`
+
+```json
+[
+  {
+    "id": 1482,
+    "uav_id": "UAV-01",
+    "recorded_at": "2026-12-04T16:21:03+00:00",
+    "latitude": 39.925533,
+    "longitude": 32.866287,
+    "altitude_m": 412.5,
+    "speed_kmh": 96.3,
+    "battery_pct": 78.4,
+    "signal_dbm": -67.2
+  }
+]
+```
+
+## Onbellek stratejisi
+
+`/telemetry/latest` en sik cagrilan uc: harita ekrani surekli buradan okur.
+Her istekte PostgreSQL'de her IHA'nin en yeni kaydini bulmak `DISTINCT ON`
+ile alt sorgu ve `JOIN` gerektiriyor. Bunun yerine consumer her yazisinda
+son kaydi Redis'e de koyuyor, API once oradan okuyor.
+
+Hangi IHA'larin kayitli oldugu `uav:ids` adinda ayri bir Redis set'inde
+tutuluyor. `KEYS uav:*` komutu tum anahtar uzayini tarar ve Redis tek is
+parcacikli oldugu icin tarama suresince baska istege cevap veremez; bu
+yuzden kullanilmadi.
+
+Redis erisilemez oldugunda `/telemetry/latest` hata dondurmez, uyari
+loglayip PostgreSQL'den okur. Verinin asli veritabaninda durdugu icin cevap
+yine dogrudur, sadece daha yavas gelir.
+
+## Hata yonetimi
+
+Consumer gelen mesaji su kurallara gore isler:
+
+| Durum | Davranis | Gerekce |
+|-------|----------|---------|
+| Mesaj dogrulamadan gecemedi | Kuyruktan atilir (`requeue=False`) | Tekrar denense de gecersiz kalacak |
+| Veritabani hatasi | Kuyruga geri birakilir, 2 sn beklenir | Mesajin sucu yok, kesinti gecici olabilir |
+| Redis yazilamadi | Loglanir, mesaj yine de ack'lenir | Asil kayit veritabanina yazildi; tekrar islemek mukerrer satir olusturur |
+| Beklenmeyen hata | Loglanir, kuyruktan atilir | Mesaj "unacked" takili kalirsa consumer prefetch limitinde durur |
+
+Kuyruk `durable`, mesajlar `delivery_mode=2` ile gonderiliyor; RabbitMQ
+yeniden baslatildiginda mesajlar kaybolmuyor. `prefetch_count=10` ile
+consumer'in ayni anda tutacagi mesaj sayisi sinirlandi.
+
+## Bilinen kisitlar
+
+- **Cache'te siralama garantisi yok.** Veritabani hatasi yuzunden kuyruga
+  geri birakilan bir mesaj, daha yeni bir mesajdan sonra islenirse Redis'e
+  eski konumu yazabilir. Veritabani etkilenmez. Cozumu yazmadan once
+  cache'teki `recorded_at` degerini karsilastirmak.
+- **Migration yok.** Tablolar `Base.metadata.create_all` ile olusturuluyor;
+  mevcut bir tabloyu degistiremez. Alembic'e gecilmeli.
+- **Baglanti kopmalarinda yeniden deneme yok.** Simulator ve consumer acilista
+  baglanamazsa Docker'in yeniden baslatmasina guveniyor.
+- **Test yok.** Birim testi icin en uygun yer `handle_message`.
 
 ## Yol haritasi
 
 - [x] 1. gun: proje iskeleti, veri modeli, POST ucu, PostgreSQL
-- [ ] 2. gun: simulator (rota, batarya tuketimi, sinyal zayiflamasi)
-- [ ] 3. gun: RabbitMQ (simulator yayinlar, consumer tuketir)
-- [ ] 4. gun: Redis ile son konum cache'i, okuma uclari
-- [ ] 5. gun: Docker Compose derlemesi, README, mimari semasi
+- [x] 2. gun: simulator (rota, batarya tuketimi, sinyal zayiflamasi)
+- [x] 3. gun: RabbitMQ (simulator yayinlar, consumer tuketir)
+- [x] 4. gun: Redis ile son konum cache'i, okuma uclari
+- [x] 5. gun: Docker Compose derlemesi, README, mimari semasi
 - [ ] 2. hafta: WebSocket canli akis + Leaflet harita ekrani
 - [ ] 3. hafta: Linux sunucuda calistirma (systemd, log takibi)
 - [ ] 4. hafta: testler + GitHub Actions ile CI
