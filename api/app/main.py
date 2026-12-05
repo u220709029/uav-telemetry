@@ -17,14 +17,19 @@ Base.metadata.create_all(bind=engine)
 
 async def telemetri_dinle():
     """uav:updates kanalini dinler, gelen her mesaji isler."""
-    pubsub = async_r.pubsub()
-    await pubsub.subscribe("uav:updates")
-    logger.info("Kanal dinleniyor: uav:updates")
+    try:
+        pubsub = async_r.pubsub()
+        await pubsub.subscribe("uav:updates")
+        logger.info("Kanal dinleniyor: uav:updates")
 
-    async for mesaj in pubsub.listen():
-        if mesaj["type"] != "message":
-            continue
-        await manager.broadcast(mesaj["data"])
+        async for mesaj in pubsub.listen():
+            if mesaj["type"] != "message":
+                continue
+            await manager.broadcast(mesaj["data"])
+    except asyncio.CancelledError:
+        raise
+    except Exception:
+        logger.exception("Dinleyici durdu")
 
 
 @asynccontextmanager
@@ -42,9 +47,9 @@ app = FastAPI(
 )
 
 app.include_router(telemetry.router)
-# Ilk gun icin yeterli. Ileride Alembic ile migrasyona gecilebilir
+
 # Gelistirme icin yeterli; ileride Alembic ile migrasyona gecilecek.
-Base.metadata.create_all(bind=engine)
+
 
 
 
