@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"><title>Telemetri testi</title></head>
+<body>
+  <h3>Telemetri akisi</h3>
+  <pre id="log"></pre>
+  <script>
+    const log = document.getElementById("log");
+    const ws = new WebSocket("ws://localhost:8000/ws/telemetry");
+    ws.onopen  = () => log.textContent += "baglandi\n";
+    ws.onclose = () => log.textContent += "kapandi\n";
+    ws.onmessage = (e) => log.textContent = e.data + "\n" + log.textContent;
+  </script>
+</body>
+</html>

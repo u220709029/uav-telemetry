@@ -36,6 +36,7 @@ def handle_message(body):
             pipe = r.pipeline()
             pipe.set(f"uav:{kayit.uav_id}:last", veri_json)
             pipe.sadd("uav:ids", kayit.uav_id)
+            pipe.publish("uav:updates", veri_json)
             pipe.execute()
         except redis.RedisError as e:
             logger.warning(f"redis hatasi : (uav_id={kayit.uav_id}, last={veri_json}, error={e})")

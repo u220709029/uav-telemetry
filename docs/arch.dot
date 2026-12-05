@@ -16,13 +16,15 @@ digraph arch {
 
   simulator -> rabbit   [label=" telemetri mesaji "];
   rabbit    -> consumer [label=" tuket + ack "];
-  consumer  -> redis    [label=" son konum "];
+  consumer  -> redis    [label=" son konum + yayin "];
   consumer  -> postgres [label=" her olcum "];
 
   redis    -> api [dir=back, color="#ef4444", fontcolor="#b91c1c", label=" 1. once cache "];
   postgres -> api [dir=back, color="#3b82f6", fontcolor="#1d4ed8", style=dashed,
                    label=" 2. cache bos ya da\l erisilemezse\l"];
   api -> istemci [dir=back, label=" GET /telemetry/latest "];
+  redis -> api   [color="#16a34a", fontcolor="#15803d", label=" uav:updates kanali "];
+  api -> istemci [color="#16a34a", fontcolor="#15803d", label=" WebSocket: canli akis "];
 
   { rank=same; redis; postgres; }
 }

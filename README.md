@@ -44,7 +44,7 @@ bakilabilir.
 | GET | `/telemetry/latest` | Her IHA'nin son bilinen konumu |
 | GET | `/telemetry/{uav_id}/history` | Bir IHA'nin gecmis rotasi, en yeniden eskiye |
 | GET | `/health` | Servis durumu |
-
+| WS | `/ws/telemetry` | Canli telemetri akisi (WebSocket) |
 ### Ornek cevap
 
 `GET /telemetry/latest`
@@ -81,6 +81,26 @@ Redis erisilemez oldugunda `/telemetry/latest` hata dondurmez, uyari
 loglayip PostgreSQL'den okur. Verinin asli veritabaninda durdugu icin cevap
 yine dogrudur, sadece daha yavas gelir.
 
+
+## Canli akis
+
+Istemcinin surekli `/telemetry/latest` cagirmasi yerine, yeni konum geldikce
+sunucu itiyor. Burada bir tasarim sorunu var: WebSocket baglantilarini API
+sureci tutuyor, yeni konumu ise consumer biliyor. Ikisi ayri surec, birbirinin
+bellegine erisemiyor.
+
+Cozum olarak Redis'in pub/sub ozelligi kullanildi. Consumer her yazista
+`uav:updates` kanalina yayin yapiyor; API acilista bu kanala abone oluyor ve
+gelen mesaji bagli tum WebSocket istemcilerine dagitiyor.
+
+Dinleyici asenkron bir Redis istemcisiyle calisiyor (`redis.asyncio`). Senkron
+istemci kullanilsaydi bekleme sirasinda FastAPI'nin olay dongusu bloke olur ve
+API hicbir istege cevap veremezdi. Mevcut senkron istemci diger uclar icin
+oldugu gibi duruyor.
+
+Bagli istemciler `ConnectionManager` icinde tutuluyor; gonderim hatasi alan
+baglanti listeden cikariliyor.
+
 ## Hata yonetimi
 
 Consumer gelen mesaji su kurallara gore isler:
@@ -107,6 +127,10 @@ consumer'in ayni anda tutacagi mesaj sayisi sinirlandi.
 - **Baglanti kopmalarinda yeniden deneme yok.** Simulator ve consumer acilista
   baglanamazsa Docker'in yeniden baslatmasina guveniyor.
 - **Test yok.** Birim testi icin en uygun yer `handle_message`.
+- - **Pub/sub mesajlari kalici degil.** API kapaliyken yayinlanan mesajlar
+  kaybolur. Istemci yeniden baglandiginda `/telemetry/latest` ile son durumu
+  alabildigi icin kabul edilebilir bir kisit.
+- **WebSocket ucunda kimlik dogrulama yok.** Baglanan herkes akisi okuyabilir.
 
 ## Yol haritasi
 
@@ -115,6 +139,7 @@ consumer'in ayni anda tutacagi mesaj sayisi sinirlandi.
 - [x] 3. gun: RabbitMQ (simulator yayinlar, consumer tuketir)
 - [x] 4. gun: Redis ile son konum cache'i, okuma uclari
 - [x] 5. gun: Docker Compose derlemesi, README, mimari semasi
-- [ ] 2. hafta: WebSocket canli akis + Leaflet harita ekrani
+- [x] 2. hafta: WebSocket canli akis (Redis pub/sub)
+- [ ] 2. hafta: Leaflet harita ekrani
 - [ ] 3. hafta: Linux sunucuda calistirma (systemd, log takibi)
 - [ ] 4. hafta: testler + GitHub Actions ile CI
