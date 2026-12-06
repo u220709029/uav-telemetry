@@ -7,6 +7,7 @@ isler, PostgreSQL saklar, Redis son konumu onbellekler, API disari acar.
 Egitim amacli bir proje: olay kuyruguyla calisan bir backend'in ucutan uca
 nasil kuruldugunu gostermek icin yazildi.
 
+![Harita ekrani](docs/screenshot.png)
 ![Mimari](docs/architecture.png)
 
 
@@ -29,6 +30,7 @@ iletisim yok; consumer Redis'e yazar, API Redis'ten okur.
 ```bash
 docker compose up --build
 ```
+Harita ekranı web/index.html açılarak görülür.
 
 - API dokumantasyonu: http://localhost:8000/docs
 - RabbitMQ yonetim arayuzu: http://localhost:15672 (guest / guest)
@@ -140,6 +142,6 @@ consumer'in ayni anda tutacagi mesaj sayisi sinirlandi.
 - [x] 4. gun: Redis ile son konum cache'i, okuma uclari
 - [x] 5. gun: Docker Compose derlemesi, README, mimari semasi
 - [x] 2. hafta: WebSocket canli akis (Redis pub/sub)
-- [ ] 2. hafta: Leaflet harita ekrani
+- [x] 2. hafta: Leaflet harita ekrani
 - [ ] 3. hafta: Linux sunucuda calistirma (systemd, log takibi)
 - [ ] 4. hafta: testler + GitHub Actions ile CI

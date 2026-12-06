@@ -48,10 +48,6 @@ app = FastAPI(
 
 app.include_router(telemetry.router)
 
-# Gelistirme icin yeterli; ileride Alembic ile migrasyona gecilecek.
-
-
-
 
 @app.get("/health", tags=["system"])
 def health():
