@@ -4,4 +4,4 @@ __pycache__/
 .env
 .idea/
 .vscode/
-test.html
+node_modules/

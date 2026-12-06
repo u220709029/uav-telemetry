@@ -3,7 +3,7 @@ import logging
 from contextlib import asynccontextmanager
 
 
-from app.cache import async_r
+from app.cache import async_r, son_konumlar
 from app.database import Base, engine
 from app.routers import telemetry
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
@@ -61,6 +61,9 @@ def health():
 async def telemetry_stream(websocket: WebSocket):
     await manager.connect(websocket)
     try:
+        for konum in await son_konumlar():
+            await websocket.send_text(konum)
+
         while True:
             await websocket.receive_text()
     except WebSocketDisconnect:
