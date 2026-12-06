@@ -8,8 +8,10 @@ Egitim amacli bir proje: olay kuyruguyla calisan bir backend'in ucutan uca
 nasil kuruldugunu gostermek icin yazildi.
 
 ![Harita ekrani](docs/screenshot.png)
+
 ![Mimari](docs/architecture.png)
 
+## Mimari
 
 Consumer ile API birbirinden habersiz iki ayri surec. Aralarinda dogrudan
 iletisim yok; consumer Redis'e yazar, API Redis'ten okur.
@@ -30,7 +32,7 @@ iletisim yok; consumer Redis'e yazar, API Redis'ten okur.
 ```bash
 docker compose up --build
 ```
-Harita ekranı web/index.html açılarak görülür.
+Harita ekrani tarayicida web/index.html acilarak gorulur.
 
 - API dokumantasyonu: http://localhost:8000/docs
 - RabbitMQ yonetim arayuzu: http://localhost:15672 (guest / guest)
@@ -57,8 +59,8 @@ bakilabilir.
     "id": 1482,
     "uav_id": "UAV-01",
     "recorded_at": "2026-12-04T16:21:03+00:00",
-    "latitude": 39.925533,
-    "longitude": 32.866287,
+    "latitude": 37.16006,
+    "longitude": 28.35755,
     "altitude_m": 412.5,
     "speed_kmh": 96.3,
     "battery_pct": 78.4,
@@ -69,7 +71,7 @@ bakilabilir.
 
 ## Onbellek stratejisi
 
-`/telemetry/latest` en sik cagrilan uc: harita ekrani surekli buradan okur.
+Harita artik veriyi WebSocket uzerinden aliyor. /telemetry/latest onbellegi ise baglanti aninda ilk konumlari gondermek ve harici istemcilerin sorgulamasi icin kullaniliyor.
 Her istekte PostgreSQL'de her IHA'nin en yeni kaydini bulmak `DISTINCT ON`
 ile alt sorgu ve `JOIN` gerektiriyor. Bunun yerine consumer her yazisinda
 son kaydi Redis'e de koyuyor, API once oradan okuyor.
@@ -129,10 +131,16 @@ consumer'in ayni anda tutacagi mesaj sayisi sinirlandi.
 - **Baglanti kopmalarinda yeniden deneme yok.** Simulator ve consumer acilista
   baglanamazsa Docker'in yeniden baslatmasina guveniyor.
 - **Test yok.** Birim testi icin en uygun yer `handle_message`.
-- - **Pub/sub mesajlari kalici degil.** API kapaliyken yayinlanan mesajlar
+- **Pub/sub mesajlari kalici degil.** API kapaliyken yayinlanan mesajlar
   kaybolur. Istemci yeniden baglandiginda `/telemetry/latest` ile son durumu
   alabildigi icin kabul edilebilir bir kisit.
 - **WebSocket ucunda kimlik dogrulama yok.** Baglanan herkes akisi okuyabilir.
+
+
+## Kaynaklar
+
+- IHA ikonu: [Uav icons created by anilofex - Flaticon](https://www.flaticon.com/free-icons/uav)
+- Harita katmani: [OpenStreetMap](https://www.openstreetmap.org/copyright)
 
 ## Yol haritasi
 
