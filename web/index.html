@@ -3,7 +3,6 @@
 <head>
   <meta charset="utf-8">
   <title>IHA Telemetri</title>
-  <!-- TODO: Leaflet'in CSS ve JS dosyalarini CDN'den ekle (dokumanda hazir satirlar var) -->
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@2.0.0-beta.6/dist/leaflet.css"
       integrity="sha256-WdbqLCPNz8wdI4pj0sgfro615mrVokisx2mybHOChVA=" crossorigin="anonymous">
   <script type="importmap">
@@ -23,18 +22,17 @@
 <body>
   <div id="map"></div>
   <script type="module">
-    import { LeafletMap, TileLayer, Marker, Icon } from 'web/index';
+    import { LeafletMap, TileLayer, Marker, Icon } from 'leaflet';
 
-    // TODO 1: haritayi olustur, Turkiye'ye ortala
+
 	  const map = new LeafletMap('map').setView([37.21, 28.36], 12);
 
-    // TODO 2: OpenStreetMap katmanini ekle
 	new TileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
 		maxZoom: 19,
 		attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
 	}).addTo(map);
     const droneIcon = new Icon({
-      iconUrl: 'images.png',
+      iconUrl: 'uav.png',
       iconSize: [40, 40],
       iconAnchor: [20, 20],
       popupAnchor: [0, -20]
@@ -49,6 +47,7 @@
 
       if (isaretciler[veri.uav_id]) {
         isaretciler[id].setLatLng(konum);
+        isaretciler[id].setPopupContent(popupIcerigi(veri));
       } else {
         const yeniMarker = new Marker(konum, { icon: droneIcon })
           .addTo(map)
@@ -57,15 +56,15 @@
       }
 
     };
-//     // function popupIcerigi(veri) {
-//     // return `
-//     //     <b>${veri.uav_id}</b><br>
-//     //     Batarya: %${veri.battery_pct}<br>
-//     //     speed_kmh: ${Number(veri.speed).toFixed(1)} m/s<br>
-//     //     altitude: ${Number(veri.altitude).toFixed(1)} m<br>
-//     //     signal_dbm: ${veri.signal} dBm
-//     // `;
-// }
+    function popupIcerigi(veri) {
+    return `
+        <b>${veri.uav_id}</b><br>
+        Batarya: %${veri.battery_pct}<br>
+        speed_kmh: ${Number(veri.speed_kmh).toFixed(1)} km/h<br>
+        altitude: ${Number(veri.altitude_m).toFixed(1)} m<br>
+        signal_dbm: ${veri.signal_dbm} dBm
+    `;
+}
 
   </script>
 </body>
