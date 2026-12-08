@@ -21,6 +21,7 @@ class Telemetry(Base):
     signal_dbm: Mapped[float] = mapped_column(Float, nullable=False)
 
     # Gecmis rota sorgusu her zaman (uav_id, zaman) uzerinden geliyor.
+    # unique: ayni mesaj iki kez islenirse ikinci satir olusmasin (idempotency).
     __table_args__ = (
-        Index("ix_telemetry_uav_time", "uav_id", "recorded_at"),
+        Index("ix_telemetry_uav_time", "uav_id", "recorded_at", unique=True),
     )

@@ -4,15 +4,12 @@ from contextlib import asynccontextmanager
 
 
 from app.cache import async_r, son_konumlar
-from app.database import Base, engine
 from app.routers import telemetry
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from app.ws import manager
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
-
-Base.metadata.create_all(bind=engine)
 
 
 async def telemetri_dinle():

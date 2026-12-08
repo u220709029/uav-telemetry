@@ -6,7 +6,9 @@ services:
       POSTGRES_PASSWORD: telemetry
       POSTGRES_DB: telemetry
     ports:
-      - "5432:5432"
+      # 5432 host tarafinda yerel PostgreSQL kurulumu tarafindan tutuluyor;
+      # host'tan (alembic vb.) baglanmak icin 5433 kullan.
+      - "5433:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
