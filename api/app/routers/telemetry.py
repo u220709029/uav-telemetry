@@ -9,6 +9,7 @@ from app.schemas import TelemetryIn, TelemetryOut
 import logging
 import redis
 from app.cache import r
+from datetime import datetime
 
 logger = logging.getLogger(__name__)
 
@@ -68,17 +69,23 @@ def _latest_from_db(db: Session):
 @router.get("/{uav_id}/history", response_model=list[TelemetryOut])
 def history(
     uav_id: str,
-    limit: int = Query(default=200, le=1000),
+    limit: int = Query(default=200, ge=1, le=1000),
+    before: datetime | None = Query(
+        default=None,
+        description="Bu zaman damgasından (UTC) daha eski kayıtları getirir.",
+    ),
     db: Session = Depends(get_db),
 ):
-    """Bir IHA'nin gecmis rotasi, en yeniden eskiye."""
-    stmt = (
-        select(Telemetry)
-        .where(Telemetry.uav_id == uav_id)
-        .order_by(Telemetry.recorded_at.desc())
-        .limit(limit)
-    )
+    """Bir IHA'nin gecmis rotasi, en yeniden eskiye; sayfalama icin before imleci."""
+    stmt = select(Telemetry).where(Telemetry.uav_id == uav_id)
+
+    if before is not None:
+        stmt = stmt.where(Telemetry.recorded_at < before)
+
+    stmt = stmt.order_by(Telemetry.recorded_at.desc()).limit(limit)
     rows = db.execute(stmt).scalars().all()
-    if not rows:
+
+    if not rows and before is None:
         raise HTTPException(status_code=404, detail="Bu IHA icin kayit yok")
+
     return rows
