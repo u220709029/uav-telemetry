@@ -1,8 +1,8 @@
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
-
+from sqlalchemy.dialects.postgresql import insert
 from app.database import get_db
 from app.models import Telemetry
 from app.schemas import TelemetryIn, TelemetryOut
@@ -17,17 +17,31 @@ router = APIRouter(prefix="/telemetry", tags=["telemetry"])
 
 
 @router.post("", response_model=TelemetryOut, status_code=201)
-def create_telemetry(payload: TelemetryIn, db: Session = Depends(get_db)):
+def create_telemetry(payload: TelemetryIn, response: Response, db: Session = Depends(get_db)):
     """Tek bir telemetri kaydini veritabanina yazar.
 
     Normal akista veriyi consumer yaziyor; bu uc manuel test ve
     harici istemciler icin duruyor.
     """
-    record = Telemetry(**payload.model_dump())
-    db.add(record)
+    stmt = (
+        insert(Telemetry)
+        .values(**payload.model_dump())
+        .on_conflict_do_nothing(index_elements=["uav_id", "recorded_at"])
+        .returning(Telemetry.id)
+    )
+    yeni_id = db.execute(stmt).scalar_one_or_none()
     db.commit()
-    db.refresh(record)
-    return record
+
+    if yeni_id is not None:
+        return TelemetryOut(id=yeni_id, **payload.model_dump())
+
+    response.status_code = 200
+    return db.execute(
+        select(Telemetry).where(
+            Telemetry.uav_id == payload.uav_id,
+            Telemetry.recorded_at == payload.recorded_at,
+        )
+    ).scalar_one()
 
 
 @router.get("/latest", response_model=list[TelemetryOut])
