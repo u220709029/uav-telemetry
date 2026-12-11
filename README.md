@@ -40,7 +40,7 @@ docker compose exec api alembic upgrade head
 
  Alembic migration dosyalari (alembic upgrade head) uzerinden bu komutla kurulmaktadir. Ayrica PostgreSQL veritabanina disaridan (DBeaver, pgAdmin vb. araclarla) baglanmak isteyen gelistiriciler, varsayilan 5432 portu yerine 5433 portunu kullanmalidir.
 
-Harita ekrani tarayicida web/index.html acilarak gorulur.
+Harita ekrani http://localhost:8000/web/ adresinde.
 
 - API dokumantasyonu: http://localhost:8000/docs
 - RabbitMQ yonetim arayuzu: http://localhost:15672 (guest / guest)

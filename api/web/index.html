@@ -45,7 +45,8 @@
     let renkIndeksi = 0;
 
 
-    const ws = new WebSocket("ws://localhost:8000/ws/telemetry");
+    const wsProtocol = location.protocol === "https:" ? "wss:" : "ws:";
+    const ws = new WebSocket(`${wsProtocol}//${location.host}/ws/telemetry`);
     ws.onmessage = (e) => {
       const veri = JSON.parse(e.data);
       const id = veri.uav_id;

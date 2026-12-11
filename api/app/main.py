@@ -1,6 +1,7 @@
 import asyncio
 import logging
 from contextlib import asynccontextmanager
+from fastapi.staticfiles import StaticFiles
 
 
 from app.cache import async_r, son_konumlar
@@ -44,6 +45,7 @@ app = FastAPI(
 )
 
 app.include_router(telemetry.router)
+app.mount("/web", StaticFiles(directory="web", html=True), name="web")
 
 
 @app.get("/health", tags=["system"])
