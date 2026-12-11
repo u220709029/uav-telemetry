@@ -26,12 +26,20 @@ iletisim yok; consumer Redis'e yazar, API Redis'ten okur.
 | RabbitMQ | Ureten ile isleyen tarafi ayirir, servis durdugunda veri kuyrukta bekler |
 | SQLAlchemy | ORM; model ve sorgular Python tarafinda |
 | Docker Compose | Alti servisin tek komutla ayaga kalkmasi |
+| Alembic | Sema ve tablo degisikliklerini migrationlarla yonetmek|
 
 ## Calistirma
 
 ```bash
-docker compose up --build
+docker compose up -d --build
 ```
+
+```bash
+docker compose exec api alembic upgrade head
+```
+
+ Alembic migration dosyalari (alembic upgrade head) uzerinden bu komutla kurulmaktadir. Ayrica PostgreSQL veritabanina disaridan (DBeaver, pgAdmin vb. araclarla) baglanmak isteyen gelistiriciler, varsayilan 5432 portu yerine 5433 portunu kullanmalidir.
+
 Harita ekrani tarayicida web/index.html acilarak gorulur.
 
 - API dokumantasyonu: http://localhost:8000/docs
@@ -46,7 +54,7 @@ bakilabilir.
 |-------|-----|----------|
 | POST | `/telemetry` | Tek bir telemetri kaydi olusturur (manuel test icin) |
 | GET | `/telemetry/latest` | Her IHA'nin son bilinen konumu |
-| GET | `/telemetry/{uav_id}/history` | Bir IHA'nin gecmis rotasi, en yeniden eskiye |
+| GET | `/telemetry/{uav_id}/history` | Bir IHA'nin gecmis rotasi, en yeniden eskiye (`before` ve `limit` query parametrelerini alir) |
 | GET | `/health` | Servis durumu |
 | WS | `/ws/telemetry` | Canli telemetri akisi (WebSocket) |
 ### Ornek cevap
@@ -113,12 +121,17 @@ Consumer gelen mesaji su kurallara gore isler:
 |-------|----------|---------|
 | Mesaj dogrulamadan gecemedi | Kuyruktan atilir (`requeue=False`) | Tekrar denense de gecersiz kalacak |
 | Veritabani hatasi | Kuyruga geri birakilir, 2 sn beklenir | Mesajin sucu yok, kesinti gecici olabilir |
-| Redis yazilamadi | Loglanir, mesaj yine de ack'lenir | Asil kayit veritabanina yazildi; tekrar islemek mukerrer satir olusturur |
+| Redis yazilamadi | Loglanir, mesaj yine de ack'lenir | Asil kayit veritabanina yazildi; onbellek bir sonraki mesajda kendini duzeltir |
 | Beklenmeyen hata | Loglanir, kuyruktan atilir | Mesaj "unacked" takili kalirsa consumer prefetch limitinde durur |
+| Mesajin tekrarlanmasi| Atlanip acklenir| Eger acklenmezse tekrar gonderilir. Nack dersen mesaj geri gelir, yine cakisir, yine geri gider |
 
 Kuyruk `durable`, mesajlar `delivery_mode=2` ile gonderiliyor; RabbitMQ
 yeniden baslatildiginda mesajlar kaybolmuyor. `prefetch_count=10` ile
 consumer'in ayni anda tutacagi mesaj sayisi sinirlandi.
+
+## Idempotency
+
+RabbitMQ at-least-once teslim ediyor ama baglanti hatasi vs. sebeplerden ack kaybolursa mesaj tekrar gelebiliyor. (uav_id, recorded_at) unique indeksi ayni kaydin ikinci kez veritabanina yazilmasini veritabani seviyesinde engelliyor. Consumer da ON CONFLICT DO NOTHING ile cakismayi hata saymayip mesaji ackler ve bu mesaji redise yazmaz cunku eski bir mesajin tekrari, yeni konumun üstüne yazilabilir.
 
 ## Bilinen kisitlar
 
@@ -126,8 +139,6 @@ consumer'in ayni anda tutacagi mesaj sayisi sinirlandi.
   geri birakilan bir mesaj, daha yeni bir mesajdan sonra islenirse Redis'e
   eski konumu yazabilir. Veritabani etkilenmez. Cozumu yazmadan once
   cache'teki `recorded_at` degerini karsilastirmak.
-- **Migration yok.** Tablolar `Base.metadata.create_all` ile olusturuluyor;
-  mevcut bir tabloyu degistiremez. Alembic'e gecilmeli.
 - **Baglanti kopmalarinda yeniden deneme yok.** Simulator ve consumer acilista
   baglanamazsa Docker'in yeniden baslatmasina guveniyor.
 - **Test yok.** Birim testi icin en uygun yer `handle_message`.
@@ -151,5 +162,8 @@ consumer'in ayni anda tutacagi mesaj sayisi sinirlandi.
 - [x] 5. gun: Docker Compose derlemesi, README, mimari semasi
 - [x] 2. hafta: WebSocket canli akis (Redis pub/sub)
 - [x] 2. hafta: Leaflet harita ekrani
+- [ ] 2. hafta: Sayfanin FastApiden sunulmasi
+- [ ] 2. hafta: WebSocket adresinin goreceli olmasi
+- [ ] 2. hafta: Yeniden baglanma
 - [ ] 3. hafta: Linux sunucuda calistirma (systemd, log takibi)
 - [ ] 4. hafta: testler + GitHub Actions ile CI
