@@ -16,7 +16,7 @@ from app.schemas import TelemetryIn, TelemetryOut
 import pika
 from app.config import settings
 import redis
-
+from sqlalchemy.dialects.postgresql import insert
 from app.cache import r
 
 logging.basicConfig(level=logging.INFO)
@@ -27,20 +27,30 @@ def handle_message(body):
     veri = TelemetryIn.model_validate_json(body)
 
     with SessionLocal() as db:
-        kayit = Telemetry(**veri.model_dump())
-        db.add(kayit)
+        stmt = (
+            insert(Telemetry)
+            .values(**veri.model_dump())
+            .on_conflict_do_nothing(index_elements=["uav_id", "recorded_at"])
+            .returning(Telemetry.id)
+        )
+        yeni_id = db.execute(stmt).scalar_one_or_none()
         db.commit()
-        db.refresh(kayit)
+
+        if yeni_id is None:
+            logger.info(
+                "Yinelenen mesaj atlandi: uav_id=%s recorded_at=%s",
+                veri.uav_id, veri.recorded_at,
+            )
+            return
         try:
-            veri_json = TelemetryOut.model_validate(kayit).model_dump_json()
+            veri_json = TelemetryOut(id=yeni_id, **veri.model_dump()).model_dump_json()
             pipe = r.pipeline()
-            pipe.set(f"uav:{kayit.uav_id}:last", veri_json)
-            pipe.sadd("uav:ids", kayit.uav_id)
+            pipe.set(f"uav:{veri.uav_id}:last", veri_json)
+            pipe.sadd("uav:ids", veri.uav_id)
             pipe.publish("uav:updates", veri_json)
             pipe.execute()
         except redis.RedisError as e:
-            logger.warning(f"redis hatasi : (uav_id={kayit.uav_id}, last={veri_json}, error={e})")
-
+            logger.warning(f"redis hatasi : (uav_id={veri.uav_id}, last={veri_json}, error={e})")
 
 def on_message(ch, method, properties, body):
 
