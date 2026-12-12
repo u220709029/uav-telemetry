@@ -17,10 +17,24 @@
   </script>
   <style>
     #map { height: 100vh; }
+        #durum {
+      position: absolute;
+      top: 10px; right: 10px;
+      z-index: 1000;
+      padding: 6px 12px;
+      border-radius: 6px;
+      font: 13px/1.2 system-ui, sans-serif;
+      color: #fff;
+      background: #6b7280;
+    }
+    #durum.bagli      { background: #16a34a; }
+    #durum.baglaniyor { background: #f59e0b; }
+    #durum.kopuk      { background: #dc2626; }
   </style>
 </head>
 <body>
   <div id="map"></div>
+    <div id="durum" class="baglaniyor">bağlanıyor…</div>
   <script type="module">
     import { LeafletMap, TileLayer, Marker, Icon, Polyline} from 'leaflet';
 
@@ -40,14 +54,41 @@
 
     const isaretciler = {};
     const izler = {};
+    const renkler = {};
 
     const izRenkleri = ['#ef4444', '#2563eb', '#16a34a']; // Kırmızı, Mavi, Yeşil
     let renkIndeksi = 0;
 
+        const durumKutusu = document.getElementById("durum");
+    function durumGoster(sinif, yazi) {
+      durumKutusu.className = sinif;
+      durumKutusu.textContent = yazi;
+    }
 
-    const wsProtocol = location.protocol === "https:" ? "wss:" : "ws:";
-    const ws = new WebSocket(`${wsProtocol}//${location.host}/ws/telemetry`);
-    ws.onmessage = (e) => {
+    const ILK_GECIKME = 2000;
+    const MAKS_GECIKME = 32000;
+    const MAKS_DENEME = 10;
+
+    let gecikme = ILK_GECIKME;
+    let deneme = 0;
+    let ws;
+    let ilkBaglanti = true;
+    let zamanlayici = null;
+
+    function baglan() {
+      const wsProtocol = location.protocol === "https:" ? "wss:" : "ws:";
+      ws = new WebSocket(`${wsProtocol}//${location.host}/ws/telemetry`);
+
+      ws.onopen = () => {
+        if (!ilkBaglanti) yeniIzParcasiBaslat();
+        ilkBaglanti = false;
+        gecikme = ILK_GECIKME;
+        deneme = 0;
+        durumGoster("bagli", "bağlı");
+
+      };
+
+      ws.onmessage = (e) => {
       const veri = JSON.parse(e.data);
       const id = veri.uav_id;
       const konum = [veri.latitude, veri.longitude];
@@ -62,6 +103,7 @@
         isaretciler[id] = yeniMarker;
         const secilenRenk = izRenkleri[renkIndeksi % izRenkleri.length];
         renkIndeksi++;
+        renkler[id] = secilenRenk;
 
         const yeniIz = new Polyline([], {
           color: secilenRenk,
@@ -78,6 +120,40 @@
       }
 
     };
+
+      ws.onclose = () => {
+        if (deneme >= MAKS_DENEME) {
+          durumGoster("kopuk", "bağlantı kurulamadı — sayfayı yenileyin");
+          return;
+        }
+        deneme++;
+        durumGoster("kopuk", `bağlantı koptu, ${gecikme / 1000} sn sonra denenecek (${deneme}/${MAKS_DENEME})`);
+        zamanlayici = setTimeout(baglan, gecikme);
+        gecikme = Math.min(gecikme * 2, MAKS_GECIKME);
+      };
+    }
+
+    baglan();
+
+    window.addEventListener("online", () => {
+      if (ws && ws.readyState === WebSocket.OPEN) return;
+      clearTimeout(zamanlayici);
+      gecikme = ILK_GECIKME;
+      deneme = 0;
+      durumGoster("baglaniyor", "bağlanıyor…");
+      baglan();
+    });
+
+    function yeniIzParcasiBaslat() {
+      for (const id of Object.keys(izler)) {
+        izler[id] = new Polyline([], {
+          color: renkler[id],
+          weight: 2,
+          opacity: 0.6
+        }).addTo(map);
+      }
+    }
+
     function popupIcerigi(veri) {
     return `
         <b>${veri.uav_id}</b><br>
