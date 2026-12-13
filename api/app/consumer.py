@@ -18,6 +18,7 @@ from app.config import settings
 import redis
 from sqlalchemy.dialects.postgresql import insert
 from app.cache import r
+from pika.exceptions import AMQPConnectionError, AMQPChannelError
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -71,16 +72,40 @@ def on_message(ch, method, properties, body):
         logger.exception(f"hata : {e}")
         ch.basic_nack(delivery_tag=method.delivery_tag, requeue=False)
 
+ILK_GECIKME = 2
+MAKS_GECIKME = 32
+MAKS_DENEME = 6
+
 def main() -> None:
-    connection = pika.BlockingConnection(pika.URLParameters(settings.rabbitmq_url))
-    channel = connection.channel()
-    channel.queue_declare(queue=settings.telemetry_queue, durable=True)
+    gecikme = ILK_GECIKME
+    deneme = 0
 
-    channel.basic_qos(prefetch_count=10)
-    channel.basic_consume(queue=settings.telemetry_queue, on_message_callback=on_message)
-    logger.info("Consumer hazir, kuyruk: %s", settings.telemetry_queue)
-    channel.start_consuming()
+    while True:
+        try:
+            connection = pika.BlockingConnection(pika.URLParameters(settings.rabbitmq_url))
+            channel = connection.channel()
+            channel.queue_declare(queue=settings.telemetry_queue, durable=True)
+            channel.basic_qos(prefetch_count=10)
+            channel.basic_consume(queue=settings.telemetry_queue, on_message_callback=on_message)
+            logger.info("Consumer hazir, kuyruk: %s", settings.telemetry_queue)
 
+            gecikme = ILK_GECIKME
+            deneme = 0
+
+            channel.start_consuming()
+
+
+        except (AMQPConnectionError, AMQPChannelError, OSError) as e:
+            deneme += 1
+            if deneme > MAKS_DENEME:
+                logger.error("RabbitMQ'ya %s denemede baglanilamadi, surec sonlandiriliyor", deneme)
+                raise
+            logger.warning(
+                "RabbitMQ baglantisi koptu (%s), %s sn sonra tekrar denenecek (%s/%s)",
+                e, gecikme, deneme, MAKS_DENEME,
+            )
+            time.sleep(gecikme)
+            gecikme = min(gecikme * 2, MAKS_GECIKME)
 
 if __name__ == "__main__":
     main()
