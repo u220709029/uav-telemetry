@@ -168,8 +168,8 @@ RabbitMQ at-least-once teslim ediyor ama baglanti hatasi vs. sebeplerden ack kay
 - [x] 5. gun: Docker Compose derlemesi, README, mimari semasi
 - [x] 2. hafta: WebSocket canli akis (Redis pub/sub)
 - [x] 2. hafta: Leaflet harita ekrani
-- [ ] 2. hafta: Sayfanin FastApiden sunulmasi
-- [ ] 2. hafta: WebSocket adresinin goreceli olmasi
-- [ ] 2. hafta: Yeniden baglanma
+- [x] 2. hafta: Sayfanin FastApiden sunulmasi
+- [x] 2. hafta: WebSocket adresinin goreceli olmasi
+- [x] 2. hafta: Yeniden baglanma
 - [ ] 3. hafta: Linux sunucuda calistirma (systemd, log takibi)
 - [ ] 4. hafta: testler + GitHub Actions ile CI
