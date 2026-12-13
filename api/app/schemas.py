@@ -14,6 +14,7 @@ class TelemetryIn(BaseModel):
     speed_kmh: float = Field(ge=0)
     battery_pct: float = Field(ge=0, le=100)
     signal_dbm: float
+    state: str | None = None
 
 
 class TelemetryOut(TelemetryIn):

@@ -11,7 +11,9 @@ config = context.config
 
 config.set_main_option(
     "sqlalchemy.url",
-    os.getenv("ALEMBIC_DATABASE_URL", settings.database_url),
+    os.getenv("ALEMBIC_DATABASE_URL")
+    or settings.alembic_database_url
+    or settings.database_url,
 )
 
 if config.config_file_name is not None:

@@ -72,7 +72,8 @@ bakilabilir.
     "altitude_m": 412.5,
     "speed_kmh": 96.3,
     "battery_pct": 78.4,
-    "signal_dbm": -67.2
+    "signal_dbm": -67.2,
+    "state": "ucus"
   }
 ]
 ```
@@ -139,13 +140,18 @@ RabbitMQ at-least-once teslim ediyor ama baglanti hatasi vs. sebeplerden ack kay
   geri birakilan bir mesaj, daha yeni bir mesajdan sonra islenirse Redis'e
   eski konumu yazabilir. Veritabani etkilenmez. Cozumu yazmadan once
   cache'teki `recorded_at` degerini karsilastirmak.
-- **Baglanti kopmalarinda yeniden deneme yok.** Simulator ve consumer acilista
-  baglanamazsa Docker'in yeniden baslatmasina guveniyor.
+- **Simulatorde yeniden baglanma yok.** Consumer baglanti koptugunda artan
+  bekleme sureleriyle tekrar deniyor, alti denemeden sonra surec sonlanip
+  Docker tarafindan yeniden baslatiliyor. Simulator ise baglantiyi bir kez
+  kuruyor; kopma halinde gonderim hatasi loglanip yutuluyor, surec ayakta
+  kaldigi icin Docker da mudahale etmiyor ve veri uretimi sessizce duruyor.
+  Ayni yeniden baglanma dongusu simulatore de eklenmeli.
 - **Test yok.** Birim testi icin en uygun yer `handle_message`.
 - **Pub/sub mesajlari kalici degil.** API kapaliyken yayinlanan mesajlar
   kaybolur. Istemci yeniden baglandiginda `/telemetry/latest` ile son durumu
   alabildigi icin kabul edilebilir bir kisit.
 - **WebSocket ucunda kimlik dogrulama yok.** Baglanan herkes akisi okuyabilir.
+- **POST /telemetry sadece test icin var. Database'e yaziyor ama canli akista gorunmuyor.** Sistemde tek yazma yolu olmasi icin bu ucun dogrudan yazmak yerine kuyruga yayin yapmasi (ve 202 donmesi) daha temiz olurdu. `pika` senkron oldugu icin bu degisiklik asenkron bir AMQP istemcisi gerektiriyor, o yuzden simdilik yapilmadi.
 
 
 ## Kaynaklar

@@ -19,6 +19,7 @@ class Telemetry(Base):
     speed_kmh: Mapped[float] = mapped_column(Float, nullable=False)
     battery_pct: Mapped[float] = mapped_column(Float, nullable=False)
     signal_dbm: Mapped[float] = mapped_column(Float, nullable=False)
+    state: Mapped[str | None] = mapped_column(String(8), nullable=True)
 
     # Gecmis rota sorgusu her zaman (uav_id, zaman) uzerinden geliyor.
     # unique: ayni mesaj iki kez islenirse ikinci satir olusmasin (idempotency).

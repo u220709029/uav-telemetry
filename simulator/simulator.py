@@ -56,8 +56,6 @@ class Uav:
                 print(f"{self.uav_id}: {self.state} -> {STATE_INIS}")
                 self.state = STATE_INIS
 
-
-
         elif self.state == STATE_INIS:
             self.angle = (self.angle + self.angular_speed) % (2 * math.pi)
             if self.altitude > DESCENT_ALTITUDE_THRESHOLD_1:
@@ -86,16 +84,16 @@ class Uav:
                 self.state = STATE_UCUS
                 self.altitude = 800.0
                 self.speed = 120.0
-                self.angle = random.uniform(0, 2 * math.pi)
-
 
 
         lat = CENTER_LAT + RADIUS_DEG * math.sin(self.angle)
         lon = CENTER_LON + RADIUS_DEG * math.cos(self.angle)
 
-        # Merkezden uzaklastikca sinyal zayiflasin; haberlesme bozulmasi temasi
+
+        # Merkezden ve irtifadan uzaklastikca sinyal zayiflasin; haberlesme bozulmasi temasi
         distance = math.hypot(lat - CENTER_LAT, lon - CENTER_LON)
-        signal = -50 - distance * 600 + random.uniform(-3, 3)
+        signal = -50 - (distance * 600) - (self.altitude * 0.025) + random.uniform(-3, 3)
+
 
         return {
             "uav_id": self.uav_id,
@@ -106,10 +104,8 @@ class Uav:
             "speed_kmh": round(self.speed, 1),
             "battery_pct": round(self.battery, 2),
             "signal_dbm": round(signal, 1),
+            "state": self.state,
         }
-
-
-
 
 
 def publish(channel, payload):
