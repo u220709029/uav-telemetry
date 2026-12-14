@@ -7,7 +7,6 @@ import pytest
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker
 
-from app.database import Base
 from app.models import Telemetry  # noqa: F401  (tabloyu metadata'ya kaydetmek icin)
 
 TEST_DATABASE_URL = os.getenv(
@@ -18,11 +17,9 @@ TEST_DATABASE_URL = os.getenv(
 
 @pytest.fixture(scope="session")
 def engine():
-    """Test veritabani baglantisi; sema bir kez kurulur, sonunda silinir."""
+    """Test veritabani baglantisi; sema alembic upgrade head ile kurulur."""
     motor = create_engine(TEST_DATABASE_URL)
-    Base.metadata.create_all(bind=motor)
     yield motor
-    Base.metadata.drop_all(bind=motor)
     motor.dispose()
 
 
