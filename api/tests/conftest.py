@@ -1,5 +1,8 @@
 import os
+from fastapi.testclient import TestClient
 
+from app.database import get_db
+from app.main import app
 import pytest
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker
@@ -35,3 +38,15 @@ def temiz_tablo(engine):
     with engine.begin() as baglanti:
         baglanti.execute(text("TRUNCATE telemetry RESTART IDENTITY"))
     yield
+
+
+@pytest.fixture
+def client(SessionTest):
+    """Uygulamayi test veritabanina baglayan HTTP istemcisi."""
+    def get_db_override():
+        with SessionTest() as session:
+            yield session
+
+    app.dependency_overrides[get_db] = get_db_override
+    yield TestClient(app)
+    app.dependency_overrides.clear()
