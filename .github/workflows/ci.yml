@@ -48,5 +48,8 @@ jobs:
       - name: Migrationlari uygula
         run: alembic upgrade head
 
+      - name: Model ile migration uyumlu mu
+        run: alembic check
+
       - name: Testler
         run: pytest -q
