@@ -7,7 +7,6 @@ import pytest
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker
 
-from app.models import Telemetry  # noqa: F401  (tabloyu metadata'ya kaydetmek icin)
 
 TEST_DATABASE_URL = os.getenv(
     "TEST_DATABASE_URL",

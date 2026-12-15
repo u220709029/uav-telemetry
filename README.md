@@ -1,5 +1,7 @@
 # IHA Telemetri Takip Servisi
 
+[![CI](https://github.com/u220709029/uav-telemetry/actions/workflows/ci.yml/badge.svg)](https://github.com/u220709029/uav-telemetry/actions/workflows/ci.yml)
+
 Sahte bir IHA filosunun telemetrisini gercek zamanli toplayan, saklayan ve
 yayinlayan bir backend servisi. Simulator uretir, RabbitMQ tasir, consumer
 isler, PostgreSQL saklar, Redis son konumu onbellekler, API disari acar.
