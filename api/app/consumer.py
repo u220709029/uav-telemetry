@@ -19,8 +19,9 @@ import redis
 from sqlalchemy.dialects.postgresql import insert
 from app.cache import r
 from pika.exceptions import AMQPConnectionError, AMQPChannelError
+from app.queues import RETRY_KUYRUKLARI, DLQ, MAKS_DENEME, kuyruklari_kur, kuyruga_yolla
 
-logging.basicConfig(level=logging.INFO)
+logging.basicConfig(level=logging.INFO, force=True)
 logger = logging.getLogger(__name__)
 
 
@@ -54,27 +55,36 @@ def handle_message(body):
             logger.warning(f"redis hatasi : (uav_id={veri.uav_id}, last={veri_json}, error={e})")
 
 def on_message(ch, method, properties, body):
+    basliklar = properties.headers or {}
+    deneme = basliklar.get("deneme", 0)
 
     try:
         handle_message(body)
         ch.basic_ack(delivery_tag=method.delivery_tag)
 
     except ValidationError as e:
-        logger.warning(f"Geçersiz mesaj, kuyruktan atılıyor: {e}")
-        ch.basic_nack(delivery_tag=method.delivery_tag, requeue=False)
+        logger.warning(f"Gecersiz mesaj, DLQ'ya gonderiliyor: {e}")
+        kuyruga_yolla(ch, DLQ, body, deneme)
+        ch.basic_ack(delivery_tag=method.delivery_tag)
 
     except SQLAlchemyError as e:
-        logger.warning(f"Veritabanı hatası, mesaj kuyruğa geri bırakılıyor: {e}")
-        time.sleep(2)
-        ch.basic_nack(delivery_tag=method.delivery_tag, requeue=True)
+        logger.warning(f"Veritabani hatasi, {deneme + 1}. deneme: {e}")
+        if deneme < MAKS_DENEME:
+            siradaki_kuyruk = RETRY_KUYRUKLARI[deneme][0]
+            kuyruga_yolla(ch, siradaki_kuyruk, body, deneme + 1)
+        else:
+            kuyruga_yolla(ch, DLQ, body, deneme)
+
+        ch.basic_ack(delivery_tag=method.delivery_tag)
 
     except Exception as e:
-        logger.exception(f"hata : {e}")
-        ch.basic_nack(delivery_tag=method.delivery_tag, requeue=False)
+        logger.exception(f"Beklenmeyen hata, DLQ'ya gonderiliyor: {e}")
+        kuyruga_yolla(ch, DLQ, body, deneme)
+        ch.basic_ack(delivery_tag=method.delivery_tag)
 
 ILK_GECIKME = 2
 MAKS_GECIKME = 32
-MAKS_DENEME = 6
+BAGLANTI_MAKS_DENEME = 6
 
 def main() -> None:
     gecikme = ILK_GECIKME
@@ -84,7 +94,7 @@ def main() -> None:
         try:
             connection = pika.BlockingConnection(pika.URLParameters(settings.rabbitmq_url))
             channel = connection.channel()
-            channel.queue_declare(queue=settings.telemetry_queue, durable=True)
+            kuyruklari_kur(channel, settings.telemetry_queue)
             channel.basic_qos(prefetch_count=10)
             channel.basic_consume(queue=settings.telemetry_queue, on_message_callback=on_message)
             logger.info("Consumer hazir, kuyruk: %s", settings.telemetry_queue)
@@ -97,12 +107,12 @@ def main() -> None:
 
         except (AMQPConnectionError, AMQPChannelError, OSError) as e:
             deneme += 1
-            if deneme > MAKS_DENEME:
+            if deneme > BAGLANTI_MAKS_DENEME:
                 logger.error("RabbitMQ'ya %s denemede baglanilamadi, surec sonlandiriliyor", deneme)
                 raise
             logger.warning(
                 "RabbitMQ baglantisi koptu (%s), %s sn sonra tekrar denenecek (%s/%s)",
-                e, gecikme, deneme, MAKS_DENEME,
+                repr(e), gecikme, deneme, BAGLANTI_MAKS_DENEME,
             )
             time.sleep(gecikme)
             gecikme = min(gecikme * 2, MAKS_GECIKME)
