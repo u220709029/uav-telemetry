@@ -1,36 +1,36 @@
-# IHA Telemetri Takip Servisi
+# İHA Telemetri Takip Servisi
 
 [![CI](https://github.com/u220709029/uav-telemetry/actions/workflows/ci.yml/badge.svg)](https://github.com/u220709029/uav-telemetry/actions/workflows/ci.yml)
 
-Sahte bir IHA filosunun telemetrisini gercek zamanli toplayan, saklayan ve
-yayinlayan bir backend servisi. Simulator uretir, RabbitMQ tasir, consumer
-isler, PostgreSQL saklar, Redis son konumu onbellekler, API disari acar.
+Sahte bir İHA filosunun telemetrisini gerçek zamanlı toplayan, saklayan ve
+yayınlayan bir backend servisi. Simülatör üretir, RabbitMQ taşır, consumer
+işler, PostgreSQL saklar, Redis son konumu önbellekler, API dışarı açar.
 
-Egitim amacli bir proje: olay kuyruguyla calisan bir backend'in ucutan uca
-nasil kuruldugunu gostermek icin yazildi.
+Eğitim amaçlı bir proje: olay kuyruğuyla çalışan bir backend'in uçtan uca
+nasıl kurulduğunu göstermek için yazıldı.
 
-![Harita ekrani](docs/screenshot.png)
+![Harita ekranı](docs/screenshot.png)
 
 ![Mimari](docs/architecture.png)
 
 ## Mimari
 
-Consumer ile API birbirinden habersiz iki ayri surec. Aralarinda dogrudan
-iletisim yok; consumer Redis'e yazar, API Redis'ten okur.
+Consumer ile API birbirinden habersiz iki ayrı süreç. Aralarında doğrudan
+iletişim yok; consumer Redis'e yazar, API Redis'ten okur.
 
-## Kullanilan teknolojiler
+## Kullanılan teknolojiler
 
 | Teknoloji | Neden |
 |-----------|-------|
-| FastAPI | Pydantic ile tip dogrulama ve otomatik Swagger dokumantasyonu |
-| PostgreSQL | Telemetrinin kalici kaydi; zaman bazli sorgular icin uygun |
-| Redis | Son konum onbellegi; bellekte calistigi icin okuma hizli |
-| RabbitMQ | Ureten ile isleyen tarafi ayirir, servis durdugunda veri kuyrukta bekler |
-| SQLAlchemy | ORM; model ve sorgular Python tarafinda |
-| Docker Compose | Alti servisin tek komutla ayaga kalkmasi |
-| Alembic | Sema ve tablo degisikliklerini migrationlarla yonetmek|
+| FastAPI | Pydantic ile tip doğrulama ve otomatik Swagger dokümantasyonu |
+| PostgreSQL | Telemetrinin kalıcı kaydı; zaman bazlı sorgular için uygun |
+| Redis | Son konum önbelleği; bellekte çalıştığı için okuma hızlı |
+| RabbitMQ | Üreten ile işleyen tarafı ayırır, servis durduğunda veri kuyrukta bekler |
+| SQLAlchemy | ORM; model ve sorgular Python tarafında |
+| Docker Compose | Altı servisin tek komutla ayağa kalkması |
+| Alembic | Şema ve tablo değişikliklerini migrationlarla yönetmek|
 
-## Calistirma
+## Çalıştırma
 
 ```bash
 docker compose up -d --build
@@ -40,26 +40,26 @@ docker compose up -d --build
 docker compose exec api alembic upgrade head
 ```
 
- Alembic migration dosyalari (alembic upgrade head) uzerinden bu komutla kurulmaktadir. Ayrica PostgreSQL veritabanina disaridan (DBeaver, pgAdmin vb. araclarla) baglanmak isteyen gelistiriciler, varsayilan 5432 portu yerine 5433 portunu kullanmalidir.
+ Alembic migration dosyaları (alembic upgrade head) üzerinden bu komutla kurulmaktadır. Ayrıca PostgreSQL veritabanına dışarıdan (DBeaver, pgAdmin vb. araçlarla) bağlanmak isteyen geliştiriciler, varsayılan 5432 portu yerine 5433 portunu kullanmalıdır.
 
-Harita ekrani http://localhost:8000/web/ adresinde.
+Harita ekranı http://localhost:8000/web/ adresinde.
 
-- API dokumantasyonu: http://localhost:8000/docs
-- RabbitMQ yonetim arayuzu: http://localhost:15672 (guest / guest)
+- API dokümantasyonu: http://localhost:8000/docs
+- RabbitMQ yönetim arayüzü: http://localhost:15672 (guest / guest)
 
-Ayarlar ortam degiskenlerinden okunur; ornek icin `.env.example` dosyasina
-bakilabilir.
+Ayarlar ortam değişkenlerinden okunur; örnek için `.env.example` dosyasına
+bakılabilir.
 
-## Uc noktalar
+## Uç noktalar
 
-| Metot | Yol | Aciklama |
+| Metot | Yol | Açıklama |
 |-------|-----|----------|
-| POST | `/telemetry` | Tek bir telemetri kaydi olusturur (manuel test icin) |
-| GET | `/telemetry/latest` | Her IHA'nin son bilinen konumu |
-| GET | `/telemetry/{uav_id}/history` | Bir IHA'nin gecmis rotasi, en yeniden eskiye (`before` ve `limit` query parametrelerini alir) |
+| POST | `/telemetry` | Tek bir telemetri kaydı oluşturur (manuel test için) |
+| GET | `/telemetry/latest` | Her İHA'nın son bilinen konumu |
+| GET | `/telemetry/{uav_id}/history` | Bir İHA'nın geçmiş rotası, en yeniden eskiye (`before` ve `limit` query parametrelerini alır) |
 | GET | `/health` | Servis durumu |
-| WS | `/ws/telemetry` | Canli telemetri akisi (WebSocket) |
-### Ornek cevap
+| WS | `/ws/telemetry` | Canlı telemetri akışı (WebSocket) |
+### Örnek cevap
 
 `GET /telemetry/latest`
 
@@ -80,98 +80,151 @@ bakilabilir.
 ]
 ```
 
-## Onbellek stratejisi
+## Önbellek stratejisi
 
-Harita artik veriyi WebSocket uzerinden aliyor. /telemetry/latest onbellegi ise baglanti aninda ilk konumlari gondermek ve harici istemcilerin sorgulamasi icin kullaniliyor.
-Her istekte PostgreSQL'de her IHA'nin en yeni kaydini bulmak `DISTINCT ON`
-ile alt sorgu ve `JOIN` gerektiriyor. Bunun yerine consumer her yazisinda
-son kaydi Redis'e de koyuyor, API once oradan okuyor.
+Harita artık veriyi WebSocket üzerinden alıyor. /telemetry/latest önbelleği ise bağlantı anında ilk konumları göndermek ve harici istemcilerin sorgulaması için kullanılıyor.
+Her istekte PostgreSQL'de her İHA'nın en yeni kaydını bulmak `DISTINCT ON`
+ile alt sorgu ve `JOIN` gerektiriyor. Bunun yerine consumer her yazışında
+son kaydı Redis'e de koyuyor, API önce oradan okuyor.
 
-Hangi IHA'larin kayitli oldugu `uav:ids` adinda ayri bir Redis set'inde
-tutuluyor. `KEYS uav:*` komutu tum anahtar uzayini tarar ve Redis tek is
-parcacikli oldugu icin tarama suresince baska istege cevap veremez; bu
-yuzden kullanilmadi.
+Hangi İHA'ların kayıtlı olduğu `uav:ids` adında ayrı bir Redis set'inde
+tutuluyor. `KEYS uav:*` komutu tüm anahtar uzayını tarar ve Redis tek iş
+parçacıklı olduğu için tarama süresince başka isteğe cevap veremez; bu
+yüzden kullanılmadı.
 
-Redis erisilemez oldugunda `/telemetry/latest` hata dondurmez, uyari
-loglayip PostgreSQL'den okur. Verinin asli veritabaninda durdugu icin cevap
-yine dogrudur, sadece daha yavas gelir.
+Redis erişilemez olduğunda `/telemetry/latest` hata döndürmez, uyarı
+loglayıp PostgreSQL'den okur. Verinin aslı veritabanında durduğu için cevap
+yine doğrudur, sadece daha yavaş gelir.
 
 
-## Canli akis
+## Canlı akış
 
-Istemcinin surekli `/telemetry/latest` cagirmasi yerine, yeni konum geldikce
-sunucu itiyor. Burada bir tasarim sorunu var: WebSocket baglantilarini API
-sureci tutuyor, yeni konumu ise consumer biliyor. Ikisi ayri surec, birbirinin
-bellegine erisemiyor.
+İstemcinin sürekli `/telemetry/latest` çağırması yerine, yeni konum geldikçe
+sunucu itiyor. Burada bir tasarım sorunu var: WebSocket bağlantılarını API
+süreci tutuyor, yeni konumu ise consumer biliyor. İkisi ayrı süreç, birbirinin
+belleğine erişemiyor.
 
-Cozum olarak Redis'in pub/sub ozelligi kullanildi. Consumer her yazista
-`uav:updates` kanalina yayin yapiyor; API acilista bu kanala abone oluyor ve
-gelen mesaji bagli tum WebSocket istemcilerine dagitiyor.
+Çözüm olarak Redis'in pub/sub özelliği kullanıldı. Consumer her yazışta
+`uav:updates` kanalına yayın yapıyor; API açılışta bu kanala abone oluyor ve
+gelen mesajı bağlı tüm WebSocket istemcilerine dağıtıyor.
 
-Dinleyici asenkron bir Redis istemcisiyle calisiyor (`redis.asyncio`). Senkron
-istemci kullanilsaydi bekleme sirasinda FastAPI'nin olay dongusu bloke olur ve
-API hicbir istege cevap veremezdi. Mevcut senkron istemci diger uclar icin
-oldugu gibi duruyor.
+Dinleyici asenkron bir Redis istemcisiyle çalışıyor (`redis.asyncio`). Senkron
+istemci kullanılsaydı bekleme sırasında FastAPI'nin olay döngüsü bloke olur ve
+API hiçbir isteğe cevap veremezdi. Mevcut senkron istemci diğer uçlar için
+olduğu gibi duruyor.
 
-Bagli istemciler `ConnectionManager` icinde tutuluyor; gonderim hatasi alan
-baglanti listeden cikariliyor.
+Bağlı istemciler `ConnectionManager` içinde tutuluyor; gönderim hatası alan
+bağlantı listeden çıkarılıyor.
 
-## Hata yonetimi
+## Hata yönetimi
 
-Consumer gelen mesaji su kurallara gore isler:
+Consumer gelen mesajı şu kurallara göre işler:
 
-| Durum | Davranis | Gerekce |
+| Durum | Davranış | Gerekçe |
 |-------|----------|---------|
-| Mesaj dogrulamadan gecemedi | Kuyruktan atilir (`requeue=False`) | Tekrar denense de gecersiz kalacak |
-| Veritabani hatasi | Kuyruga geri birakilir, 2 sn beklenir | Mesajin sucu yok, kesinti gecici olabilir |
-| Redis yazilamadi | Loglanir, mesaj yine de ack'lenir | Asil kayit veritabanina yazildi; onbellek bir sonraki mesajda kendini duzeltir |
-| Beklenmeyen hata | Loglanir, kuyruktan atilir | Mesaj "unacked" takili kalirsa consumer prefetch limitinde durur |
-| Mesajin tekrarlanmasi| Atlanip acklenir| Eger acklenmezse tekrar gonderilir. Nack dersen mesaj geri gelir, yine cakisir, yine geri gider |
+| Mesaj doğrulamadan geçemedi | DLQ'ya (`telemetry.dlq`) gönderilir, ack'lenir | Tekrar denense de geçersiz kalacak; kaybolmaz, DLQ'da incelenebilir |
+| Veritabanı hatası | Sırayla 5, 25 ve 125 sn'lik retry kuyruklarına gönderilir; son denemede de hata alırsa DLQ'ya düşer | Mesajın suçu yok, kesinti geçici olabilir |
+| Redis yazılamadı | Loglanır, mesaj yine de ack'lenir | Asıl kayıt veritabanına yazıldı; önbellek bir sonraki mesajda kendini düzeltir |
+| Beklenmeyen hata | Loglanır, DLQ'ya gönderilir, ack'lenir | Mesaj "unacked" takılı kalırsa consumer prefetch limitinde durur |
+| Mesajın tekrarlanması| Atlanıp acklenir| Eğer acklenmezse tekrar gönderilir. Nack dersen mesaj geri gelir, yine çakışır, yine geri gider |
 
-Kuyruk `durable`, mesajlar `delivery_mode=2` ile gonderiliyor; RabbitMQ
-yeniden baslatildiginda mesajlar kaybolmuyor. `prefetch_count=10` ile
-consumer'in ayni anda tutacagi mesaj sayisi sinirlandi.
+Retry kuyruklarını (`telemetry.retry.5s`, `telemetry.retry.25s`,
+`telemetry.retry.125s`) dinleyen bir consumer yok. Mesaj kuyruğun TTL süresi
+dolunca RabbitMQ tarafından ana kuyruğa geri yönlendirilir. Kaçıncı denemede
+olunduğu mesajın `deneme` başlığında taşınır. Consumer beklemediği için bu
+sırada diğer mesajları işlemeye devam eder.
+
+Kuyruklar `durable`, mesajlar `delivery_mode=2` ile gönderiliyor; RabbitMQ
+yeniden başlatıldığında mesajlar kaybolmuyor. `prefetch_count=10` ile
+consumer'ın aynı anda tutacağı mesaj sayısı sınırlandı.
 
 ## Idempotency
 
-RabbitMQ at-least-once teslim ediyor ama baglanti hatasi vs. sebeplerden ack kaybolursa mesaj tekrar gelebiliyor. (uav_id, recorded_at) unique indeksi ayni kaydin ikinci kez veritabanina yazilmasini veritabani seviyesinde engelliyor. Consumer da ON CONFLICT DO NOTHING ile cakismayi hata saymayip mesaji ackler ve bu mesaji redise yazmaz cunku eski bir mesajin tekrari, yeni konumun üstüne yazilabilir.
+RabbitMQ at-least-once teslim ediyor ama bağlantı hatası vs. sebeplerden ack kaybolursa mesaj tekrar gelebiliyor. (uav_id, recorded_at) unique indeksi aynı kaydın ikinci kez veritabanına yazılmasını veritabanı seviyesinde engelliyor. Consumer da ON CONFLICT DO NOTHING ile çakışmayı hata saymayıp mesajı ackler ve bu mesajı redise yazmaz çünkü eski bir mesajın tekrarı, yeni konumun üstüne yazılabilir.
 
-## Bilinen kisitlar
+## Testler
 
-- **Cache'te siralama garantisi yok.** Veritabani hatasi yuzunden kuyruga
-  geri birakilan bir mesaj, daha yeni bir mesajdan sonra islenirse Redis'e
-  eski konumu yazabilir. Veritabani etkilenmez. Cozumu yazmadan once
-  cache'teki `recorded_at` degerini karsilastirmak.
-- **Simulatorde yeniden baglanma yok.** Consumer baglanti koptugunda artan
-  bekleme sureleriyle tekrar deniyor, alti denemeden sonra surec sonlanip
-  Docker tarafindan yeniden baslatiliyor. Simulator ise baglantiyi bir kez
-  kuruyor; kopma halinde gonderim hatasi loglanip yutuluyor, surec ayakta
-  kaldigi icin Docker da mudahale etmiyor ve veri uretimi sessizce duruyor.
-  Ayni yeniden baglanma dongusu simulatore de eklenmeli.
-- **Test yok.** Birim testi icin en uygun yer `handle_message`.
-- **Pub/sub mesajlari kalici degil.** API kapaliyken yayinlanan mesajlar
-  kaybolur. Istemci yeniden baglandiginda `/telemetry/latest` ile son durumu
-  alabildigi icin kabul edilebilir bir kisit.
-- **WebSocket ucunda kimlik dogrulama yok.** Baglanan herkes akisi okuyabilir.
-- **POST /telemetry sadece test icin var. Database'e yaziyor ama canli akista gorunmuyor.** Sistemde tek yazma yolu olmasi icin bu ucun dogrudan yazmak yerine kuyruga yayin yapmasi (ve 202 donmesi) daha temiz olurdu. `pika` senkron oldugu icin bu degisiklik asenkron bir AMQP istemcisi gerektiriyor, o yuzden simdilik yapilmadi.
+Testler `api/tests/` altında, pytest ile yazıldı. PostgreSQL gerçek, Redis ve
+RabbitMQ kanalı ise mock.
+
+- **Consumer** (`test_consumer.py`): geçerli mesajın veritabanına yazılması,
+  aynı mesaj iki kez işlendiğinde tek satır oluşması, veritabanı hatasında
+  mesajın ilk retry kuyruğuna, son denemeden sonra DLQ'ya gitmesi.
+- **API** (`test_api.py`): aynı kaydın ikinci POST'unda 200 dönmesi, `history`
+  ucunda `limit` ve `before` ile sayfalama, `latest` ucunun önbellekten okuması
+  ve Redis yokken veritabanına düşmesi.
+
+Testler ayrı bir `telemetry_test` veritabanı kullanır ve her testten önce
+`telemetry` tablosunu boşaltır. Veritabanı bir kez oluşturulur:
+
+```bash
+docker compose up -d postgres
+docker compose exec postgres createdb -U telemetry telemetry_test
+```
+
+Ardından `api` klasöründe bağımlılıklar kurulur, şema migrationlarla
+oluşturulur ve testler çalıştırılır:
+
+```bash
+cd api
+pip install -r requirements-dev.txt
+export ALEMBIC_DATABASE_URL=postgresql://telemetry:telemetry@127.0.0.1:5433/telemetry_test
+alembic upgrade head
+pytest
+```
+
+PowerShell'de `export` satırının karşılığı:
+
+```powershell
+$env:ALEMBIC_DATABASE_URL = "postgresql://telemetry:telemetry@127.0.0.1:5433/telemetry_test"
+```
+
+Aynı adımlar GitHub Actions'ta `main` dalına her push'ta ve `main`'e açılan
+pull request'lerde çalışır; CI ek olarak `alembic check` ile modellerin
+migrationlarla uyumunu denetler.
+
+## Bilinen kısıtlar
+
+- **Cache'te sıralama garantisi yok.** Veritabanı hatası yüzünden retry
+  kuyruğuna giden bir mesaj ana kuyruğa en az 5, en fazla 155 sn'lik toplam
+  beklemeyle döner. Bu arada aynı İHA'nın daha yeni bir mesajı işlenmişse
+  Redis'e eski konum yazılır ve canlı akışta da eski konum yayınlanır; bir
+  sonraki mesaj bunu düzeltir. Veritabanı etkilenmez. Çözümü yazmadan önce
+  cache'teki `recorded_at` değerini karşılaştırmak.
+- **API'deki Redis dinleyicisi yeniden bağlanmıyor.** `telemetri_dinle`
+  bağlantı koptuğunda hatayı loglayıp sonlanıyor. API ayakta kalıyor ve
+  WebSocket bağlantıları açık duruyor, ama API yeniden başlatılana kadar canlı
+  akışa yeni konum düşmüyor.
+- **Simülatörde yeniden bağlanma yok.** Consumer bağlantı koptuğunda artan
+  bekleme süreleriyle tekrar deniyor, altı denemeden sonra süreç sonlanıp
+  Docker tarafından yeniden başlatılıyor. Simülatör ise bağlantıyı bir kez
+  kuruyor; kopma halinde gönderim hatası loglanıp yutuluyor, süreç ayakta
+  kaldığı için Docker da müdahale etmiyor ve veri üretimi sessizce duruyor.
+  Aynı yeniden bağlanma döngüsü simülatöre de eklenmeli.
+- **Pub/sub mesajları kalıcı değil.** API kapalıyken yayınlanan mesajlar
+  kaybolur. İstemci yeniden bağlandığında `/telemetry/latest` ile son durumu
+  alabildiği için kabul edilebilir bir kısıt.
+- **WebSocket ucunda kimlik doğrulama yok.** Bağlanan herkes akışı okuyabilir.
+- **POST /telemetry sadece test için var. Database'e yazıyor ama canlı akışta görünmüyor.** Sistemde tek yazma yolu olması için bu ucun doğrudan yazmak yerine kuyruğa yayın yapması (ve 202 dönmesi) daha temiz olurdu. `pika` senkron olduğu için bu değişiklik asenkron bir AMQP istemcisi gerektiriyor, o yüzden şimdilik yapılmadı.
 
 
 ## Kaynaklar
 
-- IHA ikonu: [Uav icons created by anilofex - Flaticon](https://www.flaticon.com/free-icons/uav)
-- Harita katmani: [OpenStreetMap](https://www.openstreetmap.org/copyright)
+- İHA ikonu: [Uav icons created by anilofex - Flaticon](https://www.flaticon.com/free-icons/uav)
+- Harita katmanı: [OpenStreetMap](https://www.openstreetmap.org/copyright)
 
-## Yol haritasi
+## Yol haritası
 
-- [x] 1. gun: proje iskeleti, veri modeli, POST ucu, PostgreSQL
-- [x] 2. gun: simulator (rota, batarya tuketimi, sinyal zayiflamasi)
-- [x] 3. gun: RabbitMQ (simulator yayinlar, consumer tuketir)
-- [x] 4. gun: Redis ile son konum cache'i, okuma uclari
-- [x] 5. gun: Docker Compose derlemesi, README, mimari semasi
-- [x] 2. hafta: WebSocket canli akis (Redis pub/sub)
-- [x] 2. hafta: Leaflet harita ekrani
-- [x] 2. hafta: Sayfanin FastApiden sunulmasi
-- [x] 2. hafta: WebSocket adresinin goreceli olmasi
-- [x] 2. hafta: Yeniden baglanma
-- [ ] 3. hafta: Linux sunucuda calistirma (systemd, log takibi)
-- [ ] 4. hafta: testler + GitHub Actions ile CI
+- [x] 1. gün: proje iskeleti, veri modeli, POST ucu, PostgreSQL
+- [x] 2. gün: simülatör (rota, batarya tüketimi, sinyal zayıflaması)
+- [x] 3. gün: RabbitMQ (simülatör yayınlar, consumer tüketir)
+- [x] 4. gün: Redis ile son konum cache'i, okuma uçları
+- [x] 5. gün: Docker Compose derlemesi, README, mimari şeması
+- [x] 2. hafta: WebSocket canlı akış (Redis pub/sub)
+- [x] 2. hafta: Leaflet harita ekranı
+- [x] 2. hafta: Sayfanın FastApiden sunulması
+- [x] 2. hafta: WebSocket adresinin göreceli olması
+- [x] 2. hafta: Yeniden bağlanma
+- [ ] 3. hafta: Linux sunucuda çalıştırma (systemd, log takibi)
+- [x] 4. hafta: testler + GitHub Actions ile CI
+- [x] 4. hafta: gecikmeli retry kuyrukları ve DLQ
